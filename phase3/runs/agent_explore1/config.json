@@ -1,0 +1,7 @@
+{
+  "memory": "weights/memory.json",
+  "explore": 5,
+  "pool": "rules",
+  "max_n": 4,
+  "out": "agent_explore1"
+}

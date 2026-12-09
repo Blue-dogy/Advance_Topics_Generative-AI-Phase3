@@ -1,0 +1,9 @@
+{
+  "cmd": "rerank",
+  "memory": "weights/memory.json",
+  "llm": null,
+  "beta": 0.3,
+  "papers": null,
+  "max_cands": 40,
+  "out": "agent_mem"
+}

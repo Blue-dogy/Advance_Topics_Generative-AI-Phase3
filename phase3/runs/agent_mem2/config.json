@@ -1,0 +1,17 @@
+{
+  "split": "eval",
+  "papers": null,
+  "name": "agent_mem2",
+  "mode": "llm",
+  "fill_from": null,
+  "pool_from": null,
+  "max_cands": 40,
+  "limit": null,
+  "base_url": "http://127.0.0.1:1235/v1",
+  "model": "qwen3-4b-instruct-2507",
+  "workers": 4,
+  "seed": 42,
+  "prompt": "base",
+  "temperature": 0.0,
+  "variants": 0
+}

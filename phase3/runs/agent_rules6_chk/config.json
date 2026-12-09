@@ -1,0 +1,13 @@
+{
+  "split": "eval",
+  "name": "agent_rules6_chk",
+  "mode": "rules",
+  "fill_from": "C:/Users/user/Downloads/submit_02_v2.jsonl",
+  "pool_from": null,
+  "max_cands": 40,
+  "limit": null,
+  "base_url": "http://127.0.0.1:1235/v1",
+  "model": "qwen3-4b-instruct-2507",
+  "workers": 4,
+  "seed": 42
+}

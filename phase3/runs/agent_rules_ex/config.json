@@ -1,0 +1,12 @@
+{
+  "split": "example",
+  "name": "agent_rules_ex",
+  "mode": "rules",
+  "fill_from": null,
+  "max_cands": 30,
+  "limit": null,
+  "base_url": "http://127.0.0.1:1235/v1",
+  "model": "qwen3-4b-instruct-2507",
+  "workers": 4,
+  "seed": 42
+}

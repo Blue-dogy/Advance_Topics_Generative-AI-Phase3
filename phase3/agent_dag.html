@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>PaperLingo Phase 3 에이전트 - 실행 흐름 DAG</title>
+<style>
+  :root {
+    --ink: #1f2430; --muted: #6b7280;
+    --in-bg: #eaf2fd; --in-bd: #3b6fc4;
+    --gold-bg: #fdecef; --gold-bd: #c8434f;
+    --py-bg: #fdf3e3; --py-bd: #e0973a;
+    --out-bg: #edf7ee; --out-bd: #4b9a56;
+    --ext-bg: #f3eefb; --ext-bd: #8a63c9;
+    --num: #e07b24;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: var(--ink);
+         font-family: Pretendard, "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+  .page { width: 1920px; padding: 22px 24px 28px; }
+  h1 { margin: 0 0 4px; font-size: 26px; letter-spacing: -0.3px; }
+  .lead { margin: 0 0 14px; color: var(--muted); font-size: 13.5px; }
+
+  .canvas { position: relative; height: 740px; }
+  .lane { position: absolute; top: 4px; bottom: 24px; border-radius: 10px; }
+  .lane.tools { background: #f4f5f7; }
+  .lane.run { background: #f1f6fd; }
+  .colhead { position: absolute; top: 12px; width: 240px; text-align: center; font-size: 13px; color: var(--muted); }
+
+  .node { position: absolute; width: 240px; min-height: 52px; padding: 8px 11px 8px;
+          border: 1.6px solid; border-radius: 7px; background: #fff; z-index: 2; }
+  .node b { display: block; font-size: 14px; font-weight: 700; margin-bottom: 3px; white-space: nowrap; }
+  .node b.sm { font-size: 12.6px; letter-spacing: -0.2px; }
+  .node span { display: block; font-size: 11.5px; color: #4b5260; line-height: 1.35; }
+  .in   { background: var(--in-bg);   border-color: var(--in-bd); }
+  .gold { background: var(--gold-bg); border-color: var(--gold-bd); }
+  .py   { background: var(--py-bg);   border-color: var(--py-bd); }
+  .out  { background: var(--out-bg);  border-color: var(--out-bd); }
+  .ext  { background: var(--ext-bg);  border-color: var(--ext-bd); }
+  .run-file { background: #fff; border-color: #a3a9b4; border-style: dashed; }
+  .planned { border-style: dashed; }
+  .num { position: absolute; top: -10px; right: -10px; width: 22px; height: 22px; border-radius: 50%;
+         background: var(--num); color: #fff; font-size: 12px; font-weight: 700;
+         display: flex; align-items: center; justify-content: center; }
+  .tag { position: absolute; top: -9px; left: 10px; padding: 0 6px; border-radius: 9px; font-size: 10.5px;
+         background: #fff; border: 1px solid #b8bec8; color: #6b7280; line-height: 16px; }
+  .tag.done { border-color: #4b9a56; color: #3a7d44; }
+  .tag.opt { border-color: #8a63c9; color: #6d4bb0; }
+
+  svg.edges { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; overflow: visible; }
+
+  .loop { margin-top: 10px; border: 1.6px solid #d7dbe2; border-radius: 10px; padding: 14px 18px 16px; }
+  .loop h2 { margin: 0 0 10px; font-size: 16px; color: #2f5da8; }
+  .loop h2 small { font-weight: 400; color: var(--muted); font-size: 12.5px; margin-left: 8px; }
+  .loopcanvas { position: relative; height: 150px; }
+  .step { position: absolute; width: 215px; min-height: 58px; padding: 8px 11px; border: 1.6px solid; border-radius: 7px; z-index: 2; }
+  .step b { display: block; font-size: 13.5px; margin-bottom: 3px; }
+  .step span { display: block; font-size: 11.5px; color: #4b5260; line-height: 1.35; }
+  .llm  { background: #eef4ff; border-color: #3b6fc4; }
+  .tool { background: var(--py-bg); border-color: var(--py-bd); }
+  .done-step { background: var(--out-bg); border-color: var(--out-bd); }
+  .elabel { font-size: 11px; fill: #c8434f; }
+  .elabel.ok { fill: #3a7d44; }
+
+  .legend { display: flex; gap: 30px; margin: 16px 2px 14px; font-size: 13px; color: #374151; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 18px; height: 14px; border: 1.6px solid; border-radius: 3px; vertical-align: -2px; margin-right: 7px; }
+
+  .bottom { display: grid; grid-template-columns: 1.45fr 1fr; gap: 20px; }
+  .card { border: 1px solid #e2e5ea; border-radius: 10px; padding: 14px 20px 16px; }
+  .card h3 { margin: 0 0 10px; font-size: 19px; color: #2f5da8; }
+  .card ol { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+  .card ol li { position: relative; padding-left: 32px; margin: 0 0 7px; font-size: 13.5px; line-height: 1.55; }
+  .card ol li::before { counter-increment: s; content: counter(s); position: absolute; left: 0; top: 1px;
+         width: 22px; height: 22px; border-radius: 50%; background: var(--num); color: #fff; font-size: 12px; font-weight: 700;
+         display: flex; align-items: center; justify-content: center; }
+  .card ul { margin: 0; padding-left: 18px; }
+  .card ul li { font-size: 13.5px; line-height: 1.55; margin-bottom: 7px; }
+  code { font-family: Consolas, "D2Coding", monospace; font-size: 12px; background: #f3f4f6; padding: 1px 5px; border-radius: 4px; }
+  .red { color: #c8434f; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>PaperLingo Phase 3 에이전트 - 실행 흐름 그래프 (DAG)</h1>
+  <p class="lead">추론 모델은 4B 이하(Qwen3-4B). 코드가 후보와 보기를 만들고, 4B 모델은 표현을 고르기만 해요. 트랙 A(기준선)는 만들었고, 트랙 B·재현 스크립트는 예정, 증류(교사 → LoRA)는 선택이에요.</p>
+
+  <div class="canvas" id="canvas">
+    <div class="lane tools" style="left:554px;width:252px"></div>
+    <div class="lane run" style="left:1094px;width:252px"></div>
+    <div class="colhead" style="left:20px">원본 / 외부</div>
+    <div class="colhead" style="left:290px">데이터</div>
+    <div class="colhead" style="left:560px">공통 도구 · 서버</div>
+    <div class="colhead" style="left:830px">LLM 연결 · 코드 도구</div>
+    <div class="colhead" style="left:1100px">실행</div>
+    <div class="colhead" style="left:1370px">출력</div>
+    <div class="colhead" style="left:1640px">검사 / 채점</div>
+
+    <!-- 원본 / 외부 -->
+    <div class="node in"  id="papers"  style="left:20px;top:110px"><span class="num">1</span><b class="sm">paperlingo-evaluation-papers.jsonl</b><span>평가 논문 1,044편 · 초록만 (정답 없음)</span></div>
+    <div class="node ext" id="siteapi" style="left:20px;top:250px"><b>평가 사이트 /api</b><span>예시 2편 · 예시 정답 · 공개 통계(유형 분포)</span></div>
+    <div class="node ext" id="rules"   style="left:20px;top:390px"><b>발표 PDF · 운영팀 공지</b><span>부분 점수 · 코드 검사 4항목<br>4B 이하 · 제출 200회 · checkpoint 제출</span></div>
+
+    <!-- 데이터 -->
+    <div class="node in"   id="expapers" style="left:290px;top:180px"><b>data/example_papers.jsonl</b><span>예시 초록 2편 (로컬 시험용)</span></div>
+    <div class="node gold" id="exgold"   style="left:290px;top:280px"><b>data/example_gold.jsonl</b><span>예시 정답 9개 · 채점에만 사용</span></div>
+    <div class="node in planned" id="arxiv" style="left:290px;top:560px"><span class="tag opt">선택</span><b>data/train_abstracts.jsonl</b><span>평가셋 밖 arXiv 초록 3~5천 편<br>(147개 분야 · 평가셋 ID 제외)</span></div>
+
+    <!-- 공통 도구 · 서버 -->
+    <div class="node py"  id="prompts" style="left:560px;top:60px"><b>prompts.py</b><span>지시문 · 공개 예시 1편 · JSON 스키마</span></div>
+    <div class="node py"  id="common"  style="left:560px;top:180px"><span class="num">2</span><b>common.py</b><span>locate · credit · match<br>사이트 부분 점수 예시 5개 재현</span></div>
+    <div class="node ext" id="server"  style="left:560px;top:330px"><span class="num">3</span><b>llama-server :1235</b><span>Qwen3-4B-Instruct-2507 (4.0B) · temp 0<br>Phase 3 전용 · A5000 약 8GB</span></div>
+    <div class="node ext planned" id="teacher" style="left:560px;top:560px"><span class="tag opt">선택</span><b>교사 모델 (큰 오픈 모델)</b><span>Gemma 4 12B~31B · 학습 라벨 생성만<br>제출 · 추론에는 안 씀</span></div>
+
+    <!-- LLM 연결 · 코드 도구 -->
+    <div class="node py planned" id="candgen" style="left:830px;top:60px"><span class="tag">예정</span><b>candidates.py</b><span>패턴으로 후보 30~60개 · 원문 그대로<br>관계사 · 담화 표지 · X+전치사 …</span></div>
+    <div class="node py planned" id="qgen" style="left:830px;top:180px"><span class="tag">예정</span><b>questions.py</b><span>빈칸 규칙 + 혼동 집합 오답 (코드)<br>validate.py 검사 → Qcheck ≈ 1</span></div>
+    <div class="node py" id="llm" style="left:830px;top:330px"><b>llm.py</b><span>OpenAI 호환 클라이언트 · 재시도<br>response_format = JSON 스키마</span></div>
+    <div class="node py planned" id="train" style="left:830px;top:560px"><span class="num">10</span><span class="tag opt">선택</span><b>train_lora.py</b><span>교사 라벨 → 원문 검사 통과분만<br>→ Qwen3-4B LoRA → 병합 가중치</span></div>
+
+    <!-- 실행 -->
+    <div class="node py" id="runbase" style="left:1100px;top:70px"><span class="num">4</span><span class="tag done">완료</span><b>run_baseline.py</b><span>트랙 A: 4B가 표현+문제를 한 번에 생성<br>--limit · 이어서 실행 · --workers</span></div>
+    <div class="node py planned" id="runagent" style="left:1100px;top:250px"><span class="num">5</span><span class="tag">예정</span><b>run_agent.py</b><span>트랙 B: 후보(코드) → 선정(4B) →<br>확인 → 문제(코드) → 검사 (아래 루프)</span></div>
+    <div class="node py planned" id="repro" style="left:1100px;top:430px"><span class="num">11</span><span class="tag">예정</span><b>reproduce.sh</b><span>명령 한 줄로 최고 점수 제출 파일 재생성<br>모델 · 코드 · 설정 버전 고정</span></div>
+
+    <!-- 출력 -->
+    <div class="node run-file" id="raw"   style="left:1370px;top:40px"><b>runs/&lt;name&gt;/raw.jsonl</b><span>논문별 LLM 원문 · 이어서 실행 기준</span></div>
+    <div class="node run-file planned" id="trace" style="left:1370px;top:150px"><b>runs/&lt;name&gt;/trace.jsonl</b><span>후보 · 선정 · 재시도 궤적 (트랙 B)</span></div>
+    <div class="node run-file" id="sub"   style="left:1370px;top:265px"><b class="sm">runs/&lt;name&gt;/submission.jsonl</b><span>1,044줄 · 논문당 최대 10문항 채움</span></div>
+    <div class="node out planned" id="ckpt" style="left:1370px;top:430px"><b>checkpoint 묶음</b><span>모델 파일(.gguf 등) + 코드 + 실행 방법<br>→ 구글 드라이브 → 운영팀</span></div>
+    <div class="node gold" id="hidden" style="left:1370px;top:570px"><b>서버 비공개 정답</b><span>참조 표현 5,497개 · 에이전트는 못 봄</span></div>
+
+    <!-- 검사 / 채점 -->
+    <div class="node py" id="validate" style="left:1640px;top:40px"><span class="num">6</span><b>validate.py</b><span>구조 · Qcheck 4항목 · 원문 위치<br>(common.py 사용 · 로컬)</span></div>
+    <div class="node py" id="score"    style="left:1640px;top:150px"><span class="num">7</span><b>score_task1.py</b><span>예시 2편 Recall · 표현별 부분 점수<br>(common.py 사용 · 로컬)</span></div>
+    <div class="node ext" id="siteeval" style="left:1640px;top:265px"><span class="num">8</span><b>평가 사이트 제출</b><span>팀 코드 로그인 · 총 200회<br>최종 = 50 × R + 50 × Qcheck</span></div>
+    <div class="node run-file planned" id="ledger" style="left:1640px;top:400px"><b>submissions.csv</b><span>제출 기록 · 바꾼 것 · 남은 횟수 · 점수<br>+ 사람 검토 메모</span></div>
+    <div class="node py planned" id="compare" style="left:1640px;top:510px"><span class="num">9</span><span class="tag">예정</span><b>compare_runs.py</b><span>트랙 A vs B vs LoRA · 모델별 비교</span></div>
+    <div class="node out" id="summary" style="left:1640px;top:625px"><b>results_summary.csv</b><span>보고서용 비교표</span></div>
+
+    <svg class="edges" id="edges"></svg>
+  </div>
+
+  <div class="loop">
+    <h2>run_agent.py 내부 루프 (트랙 B) <small>논문 한 편마다 · 4B 모델은 ②만 맡고 나머지는 코드 · 모든 단계가 trace.jsonl에 남아요</small></h2>
+    <div class="loopcanvas" id="loopcanvas">
+      <div class="step tool" id="s1" style="left:0;top:18px"><b>① 후보 생성 (코드)</b><span>패턴으로 30~60개<br>모두 원문 글자 그대로</span></div>
+      <div class="step llm"  id="s2" style="left:262px;top:18px"><b>② 선정 (Qwen3-4B)</b><span>후보 번호로 최대 10개<br>+ 후보 밖 표현 제안(선택)</span></div>
+      <div class="step tool" id="s3" style="left:524px;top:18px"><b>③ 위치 · 길이 확인 (코드)</b><span>locate · 중복 제거<br>관사 · 주어 붙은 범위 정리</span></div>
+      <div class="step tool" id="s4" style="left:786px;top:18px"><b>④ 문제 만들기 (코드)</b><span>빈칸 = 전치사/관계사/동사형<br>오답 = 혼동 집합 3개</span></div>
+      <div class="step tool" id="s5" style="left:1048px;top:18px"><b>⑤ check_question (코드)</b><span>형식 · 중복 · 지정 정답 · 유일 정답</span></div>
+      <div class="step done-step" id="s6" style="left:1310px;top:18px"><b>⑥ 확정</b><span>10개 채움 (모자라면 후보 순위로)<br>→ submission</span></div>
+      <div class="step" id="s7" style="left:1572px;top:18px;border-color:#a3a9b4;border-style:dashed;background:#fff"><b>trace.jsonl 기록</b><span>후보 · 선택 번호 · 재시도 · 시간</span></div>
+      <svg class="edges" id="loopedges"></svg>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span><i style="background:var(--in-bg);border-color:var(--in-bd)"></i>입력 데이터</span>
+    <span><i style="background:var(--gold-bg);border-color:var(--gold-bd)"></i>정답 파일 (에이전트 입력 금지)</span>
+    <span><i style="background:var(--py-bg);border-color:var(--py-bd)"></i>Python 스크립트</span>
+    <span><i style="background:var(--ext-bg);border-color:var(--ext-bd)"></i>외부 서버 · 사이트 · 문서</span>
+    <span><i style="background:var(--out-bg);border-color:var(--out-bd)"></i>생성된 결과</span>
+    <span><i style="background:#fff;border-color:#a3a9b4;border-style:dashed"></i>실행하면 생기는 파일</span>
+    <span><i style="background:#fff;border-color:#9aa1ad;border-style:dashed"></i>점선 + 예정/선택 = 아직 안 만듦</span>
+  </div>
+
+  <div class="bottom">
+    <div class="card">
+      <h3>파이프라인 동작 순서</h3>
+      <ol>
+        <li>평가 초록 1,044편(정답 없음)과 공개 예시 2편을 입력으로 써요. 따로 개발셋은 만들지 않아요.</li>
+        <li><code>common.py</code>가 초록에서 표현의 첫 출현을 찾고, 사이트와 같은 부분 점수(기능어 0.3)와 짝짓기를 계산해요.</li>
+        <li>클러스터 A5000에서 Phase 3 전용 <code>llama-server</code>(:1235)가 Qwen3-4B를 temperature 0으로 띄워요. CleverFlow 서버와 따로 돌아요.</li>
+        <li><b>트랙 A</b> - <code>run_baseline.py</code>가 4B에게 표현과 문제를 한 번에 생성시켜요. 출발점 점수예요.</li>
+        <li><b>트랙 B</b> - <code>run_agent.py</code>가 아래 루프를 돌려요. 코드가 후보와 보기를 만들고, 4B는 번호로 고르기만 해요.</li>
+        <li><code>validate.py</code>가 제출 전 구조와 코드 검사 4항목을 확인해요. 보기를 코드로 만들어 Qcheck를 100%로 고정해요.</li>
+        <li><code>score_task1.py</code>가 예시 2편으로 Recall을 계산해요. 제출 전 점검용이에요.</li>
+        <li>변경 하나마다 1,044줄 제출 파일을 사이트에 올려 점수로 비교하고(총 200회), <code>submissions.csv</code>에 기록해요. 논문별 결과는 사람이 보고 규칙을 고쳐요.</li>
+        <li><code>compare_runs.py</code>가 트랙 A/B, 모델, LoRA 결과를 보고서용 표로 묶어요.</li>
+        <li>(선택) 평가셋 밖 arXiv 초록에 교사 모델로 라벨을 달고, <code>train_lora.py</code>로 Qwen3-4B를 학습해 서버 모델을 바꿔요.</li>
+        <li><code>reproduce.sh</code>로 최고 버전을 처음부터 다시 만들어 같은 점수를 확인한 뒤, checkpoint 묶음을 운영팀에 내요.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3>핵심 포인트</h3>
+      <ul>
+        <li><b>추론 모델은 4B 이하</b>(Qwen3-4B, 4.0B). 큰 모델은 학습 라벨을 만들 때만 써요(증류).</li>
+        <li>선지 품질은 평가하지 않아서, 보기는 코드로 만들고 모델의 힘은 <b>표현 선정(Recall)</b>에 다 써요.</li>
+        <li>Precision은 점수에 없고 틀린 표현을 더 내도 감점이 없어서 논문마다 10개를 채워요. Precision은 보조 지표로 함께 보고해요.</li>
+        <li><span class="red">빨간 상자</span>는 정답이에요. 에이전트는 정답을 보지 않고, 결과 화면의 "참조: …" 표시도 모으지 않아요(누출).</li>
+        <li>제출 200회가 유일한 점수 신호예요. 한 번에 한 가지만 바꿔 제출하고, 남은 횟수를 기록해요.</li>
+        <li>temperature 0, seed와 버전 고정으로 처음부터 재현 가능하게 만들어요. checkpoint에는 코드 전체와 실행 방법을 같이 넣어요.</li>
+        <li>평가셋 정답의 72%가 문법 패턴이라, 후보 생성기는 관계사 · 분사 · 수동태 · to부정사 패턴을 넓게 잡아요.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+const EDGES = [
+  // [from, to, kind, offset]  kind: n 일반 · g 정답 · gb 정답(아래로 돌기) · d 점선(예정/선택/수동)
+  ["papers", "runbase", "n"], ["papers", "runagent", "n"],
+  ["siteapi", "expapers", "n"], ["siteapi", "exgold", "g"],
+  ["expapers", "runbase", "n"], ["expapers", "runagent", "n"],
+  ["prompts", "runbase", "n"], ["prompts", "runagent", "d"],
+  ["common", "candgen", "d"], ["common", "qgen", "d"],
+  ["candgen", "runagent", "d"], ["qgen", "runagent", "d"],
+  ["server", "llm", "n"],
+  ["llm", "runbase", "n"], ["llm", "runagent", "d"],
+  ["arxiv", "teacher", "d"], ["teacher", "train", "d"], ["train", "ckpt", "d"],
+  ["runbase", "raw", "n"], ["runbase", "sub", "n"],
+  ["runagent", "raw", "d"], ["runagent", "trace", "d"], ["runagent", "sub", "d"],
+  ["repro", "sub", "d"], ["repro", "ckpt", "d"],
+  ["sub", "validate", "n"], ["sub", "score", "n"], ["sub", "siteeval", "n"],
+  ["exgold", "score", "gb", 0], ["hidden", "siteeval", "g"],
+  ["siteeval", "ledger", "d"], ["ledger", "compare", "d"], ["trace", "compare", "d"],
+  ["compare", "summary", "d"],
+];
+
+function draw(svgId, containerId, edges, extra) {
+  const svg = document.getElementById(svgId), box = document.getElementById(containerId).getBoundingClientRect();
+  const color = { n: "#8b93a1", g: "#c8434f", gb: "#c8434f", d: "#8b93a1", ok: "#4b9a56" };
+  let html = `<defs>${Object.entries(color).map(([k, c]) =>
+    `<marker id="${svgId}-a-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${c}"/></marker>`).join("")}</defs>`;
+  const rect = id => { const r = document.getElementById(id).getBoundingClientRect();
+    return { l: r.left - box.left, r: r.right - box.left, t: r.top - box.top, b: r.bottom - box.top, cy: (r.top + r.bottom) / 2 - box.top, cx: (r.left + r.right) / 2 - box.left }; };
+  for (const [f, t, k, off = 0] of edges) {
+    const a = rect(f), b = rect(t);
+    let d;
+    if (k === "gb") {   // 정답 흐름: 캔버스 아래로 돌아서 다른 상자를 지나지 않게
+      const y = box.height - 14 + off, xa = a.r + 14 + off, xb = b.l - 16 + off / 2, by = b.cy + off;
+      d = `M${a.r},${a.cy} L${xa - 6},${a.cy} Q${xa},${a.cy} ${xa},${a.cy + 6} L${xa},${y - 6} Q${xa},${y} ${xa + 6},${y} L${xb - 6},${y} Q${xb},${y} ${xb},${y - 6} L${xb},${by + 6} Q${xb},${by} ${xb + 6},${by} L${b.l - 2},${by}`;
+    } else if (Math.abs(a.cx - b.cx) < 5) {
+      d = `M${a.cx},${a.b} L${b.cx},${b.t - 2}`;
+    } else {
+      const x1 = a.r, y1 = a.cy, x2 = b.l - 2, y2 = b.cy, dx = Math.max(40, (x2 - x1) * 0.45);
+      d = `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`;
+    }
+    html += `<path d="${d}" fill="none" stroke="${color[k]}" stroke-width="1.5" ${k === "d" ? 'stroke-dasharray="5 4"' : ""} marker-end="url(#${svgId}-a-${k})"/>`;
+  }
+  html += (extra || (() => ""))(rect, color);
+  svg.innerHTML = html;
+}
+
+function render() {
+  draw("edges", "canvas", EDGES);
+  draw("loopedges", "loopcanvas",
+    [["s1", "s2", "n"], ["s2", "s3", "n"], ["s3", "s4", "ok"], ["s4", "s5", "n"], ["s5", "s6", "ok"], ["s6", "s7", "d"]],
+    (rect, color) => {
+      const back = (from, to, label) => {
+        const a = rect(from), b = rect(to), y = a.b + 36;
+        return `<path d="M${a.cx},${a.b} C${a.cx},${y} ${b.cx},${y} ${b.cx},${b.b + 2}" fill="none" stroke="${color.g}" stroke-width="1.5" marker-end="url(#loopedges-a-g)"/>
+                <text class="elabel" x="${(a.cx + b.cx) / 2}" y="${y + 12}" text-anchor="middle">${label}</text>`;
+      };
+      const lbl = (from, to, text) => { const a = rect(from), b = rect(to);
+        return `<text class="elabel ok" x="${(a.r + b.l) / 2}" y="${a.cy - 8}" text-anchor="middle">${text}</text>`; };
+      return back("s3", "s2", "중복 · 범위 문제 → 이유 넣어 다시 고르기 (최대 2회)")
+           + back("s5", "s4", "검사 실패 → 다른 빈칸 규칙으로 / 안 되면 제외")
+           + lbl("s3", "s4", "통과") + lbl("s5", "s6", "통과");
+    });
+}
+window.addEventListener("load", render);
+window.addEventListener("resize", render);
+</script>
+</body>
+</html>
